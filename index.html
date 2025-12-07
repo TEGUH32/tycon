@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sultan World Tycoon - Realtime Multiplayer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* ... (CSS styles remains the same for consistency) ... */
+        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: #050505;
+            color: #e2e8f0;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        /* Animations & Effects */
+        .glass {
+            background: rgba(20, 20, 30, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .float-anim {
+            position: absolute;
+            pointer-events: none;
+            animation: floatUp 1s ease-out forwards;
+            z-index: 100;
+            font-weight: bold;
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-100px) scale(1.5); opacity: 0; }
+        }
+
+        /* Custom Scroll */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+
+        /* Mobile Responsive Tweaks */
+        .tab-btn.active {
+            background: linear-gradient(90deg, #f59e0b, #d97706);
+            color: black;
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.4);
+        }
+
+        .item-card { transition: all 0.2s; }
+        .item-card:active { transform: scale(0.95); }
+
+        /* Chat Bubble */
+        .chat-bubble {
+            animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Gold Text for Leaderboard */
+        .gold-text {
+            background: linear-gradient(to bottom, #fcd34d, #b45309);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 800;
+        }
+
+        /* Loading Overlay */
+        #loadingOverlay {
+            transition: opacity 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col md:flex-row text-sm md:text-base">
+
+    <div id="loadingOverlay" class="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center">
+        <div class="text-center">
+            <i class="fas fa-sync-alt fa-spin text-5xl text-yellow-500 mb-4"></i>
+            <p class="text-white font-bold text-lg">Memuat Dunia Sultan...</p>
+        </div>
+    </div>
+
+
+    <div id="authModal" class="fixed inset-0 z-[99] bg-black flex items-center justify-center p-4 hidden">
+        <div class="glass max-w-md w-full p-8 rounded-3xl border border-yellow-500/20 text-center relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-yellow-500 to-transparent"></div>
+            <i class="fas fa-crown text-6xl text-yellow-500 mb-6 drop-shadow-[0_0_15px_rgba(234,179,8,0.5)]"></i>
+            
+            <div class="flex mb-6 bg-slate-900 rounded-lg p-1">
+                <button id="authTabLogin" onclick="setAuthTab('login')" class="flex-1 py-2 font-bold rounded-lg text-slate-400 hover:text-white transition active-tab">LOGIN</button>
+                <button id="authTabSignup" onclick="setAuthTab('signup')" class="flex-1 py-2 font-bold rounded-lg text-slate-400 hover:text-white transition">SIGN UP</button>
+            </div>
+
+            <div id="authViewLogin">
+                <h1 class="text-2xl font-bold text-white mb-4">MASUK</h1>
+                <input type="text" id="loginEmail" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white focus:border-yellow-500 focus:outline-none mb-3 placeholder-slate-600" placeholder="Email Anda">
+                <input type="password" id="loginPassword" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white focus:border-yellow-500 focus:outline-none mb-6 placeholder-slate-600" placeholder="Password (Min 6 Karakter)">
+                
+                <button onclick="handleLogin()" class="w-full py-3 bg-yellow-600 hover:bg-yellow-500 text-black font-bold rounded-xl transition shadow-[0_0_20px_rgba(202,138,4,0.3)]">
+                    MASUK DUNIA SULTAN
+                </button>
+            </div>
+
+            <div id="authViewSignup" class="hidden">
+                <h1 class="text-2xl font-bold text-white mb-4">DAFTAR AKUN BARU</h1>
+                <input type="text" id="signupUsername" maxlength="12" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white focus:border-yellow-500 focus:outline-none mb-3 placeholder-slate-600" placeholder="Nama Sultan Anda (Max 12)">
+                <input type="text" id="signupEmail" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white focus:border-yellow-500 focus:outline-none mb-3 placeholder-slate-600" placeholder="Email (Untuk Login)">
+                <input type="password" id="signupPassword" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white focus:border-yellow-500 focus:outline-none mb-6 placeholder-slate-600" placeholder="Password (Min 6 Karakter)">
+                
+                <button onclick="handleSignup()" class="w-full py-3 bg-green-600 hover:bg-green-500 text-white font-bold rounded-xl transition shadow-[0_0_20px_rgba(16,185,129,0.3)]">
+                    DAFTAR & MAIN
+                </button>
+            </div>
+
+            <button onclick="logout()" id="logoutBtn" class="mt-4 text-red-500 text-xs hover:text-red-400 hidden">Logout</button>
+        </div>
+    </div>
+
+    <aside class="w-full md:w-72 glass flex flex-col z-20 border-r border-white/5 order-2 md:order-1 h-[25vh] md:h-full">
+        <div class="p-4 flex flex-row md:flex-col gap-4 items-center md:items-start border-b border-white/5 h-full md:h-auto justify-between md:justify-start">
+            
+            <div class="flex items-center gap-3 w-full">
+                <div class="w-12 h-12 rounded-full bg-gradient-to-br from-yellow-400 to-orange-600 flex items-center justify-center shadow-lg">
+                    <i class="fas fa-user-astronaut text-black text-xl"></i>
+                </div>
+                <div class="overflow-hidden">
+                    <h2 id="displayName" class="font-bold text-white truncate">Player (x1.00)</h2>
+                    <div class="flex gap-2 text-[10px]">
+                        <span class="bg-blue-900/50 text-blue-400 px-1.5 py-0.5 rounded border border-blue-500/20">Lvl <span id="levelDisplay">1</span></span>
+                        <span class="bg-purple-900/50 text-purple-400 px-1.5 py-0.5 rounded border border-purple-500/20"><i class="fas fa-gem mr-1"></i><span id="gemDisplay">0</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="w-full">
+                <p class="text-slate-500 text-xs uppercase tracking-widest mb-1 hidden md:block">Net Worth</p>
+                <div class="flex items-center gap-1">
+                    <span class="text-yellow-500 text-lg md:text-xl">Rp</span>
+                    <h1 id="balanceDisplay" class="text-2xl md:text-3xl font-bold text-white tracking-tighter shadow-black drop-shadow-md">0</h1>
+                </div>
+                <p class="text-green-500 text-xs mt-1 font-mono">+<span id="incomeDisplay">0</span>/detik</p>
+            </div>
+            
+            <button class="md:hidden p-2 text-slate-400" onclick="toggleChatMobile()">
+                <i class="fas fa-comments text-xl"></i>
+                <span id="chatNotif" class="absolute top-4 right-4 w-3 h-3 bg-red-500 rounded-full hidden"></span>
+            </button>
+        </div>
+
+        <div class="hidden md:flex flex-col flex-1 p-4 gap-2 overflow-y-auto">
+             <div class="bg-slate-900/50 p-3 rounded-lg border border-white/5">
+                <div class="flex justify-between text-xs text-slate-400 mb-1">
+                    <span>Exp</span>
+                    <span>Next Lvl</span>
+                </div>
+                <div class="h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="xpBar" class="h-full bg-blue-500 w-0 transition-all duration-500"></div>
+                </div>
+            </div>
+
+            <button onclick="saveGameManual()" class="mt-auto py-2 border border-slate-700 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition text-xs">
+                <i class="fas fa-save mr-2"></i> Simpan Data
+            </button>
+            <button onclick="prestigeReset()" class="py-2 border border-red-900/50 text-red-500 bg-red-900/10 hover:bg-red-900/30 rounded-lg transition text-xs">
+                <i class="fas fa-biohazard mr-2"></i> Rebirth (Reset)
+            </button>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col relative bg-[#0a0a0f] overflow-hidden order-1 md:order-2 h-[75vh] md:h-full">
+        <div class="absolute inset-0 opacity-20" style="background-image: linear-gradient(#1f2937 1px, transparent 1px), linear-gradient(to right, #1f2937 1px, transparent 1px); background-size: 40px 40px;"></div>
+
+        <header class="z-10 bg-slate-900/80 backdrop-blur border-b border-white/5 p-2 flex gap-2 overflow-x-auto no-scrollbar justify-start md:justify-center">
+            <button onclick="setTab('mine')" id="tab-mine" class="tab-btn px-5 py-2 rounded-full text-xs font-bold text-slate-400 hover:bg-slate-800 transition whitespace-nowrap active"><i class="fas fa-hammer mr-2"></i>MINING</button>
+            <button onclick="setTab('market')" id="tab-market" class="tab-btn px-5 py-2 rounded-full text-xs font-bold text-slate-400 hover:bg-slate-800 transition whitespace-nowrap"><i class="fas fa-chart-line mr-2"></i>TRADING</button>
+            <button onclick="setTab('business')" id="tab-business" class="tab-btn px-5 py-2 rounded-full text-xs font-bold text-slate-400 hover:bg-slate-800 transition whitespace-nowrap"><i class="fas fa-building mr-2"></i>BISNIS</button>
+            <button onclick="setTab('gacha')" id="tab-gacha" class="tab-btn px-5 py-2 rounded-full text-xs font-bold text-slate-400 hover:bg-slate-800 transition whitespace-nowrap"><i class="fas fa-gem mr-2"></i>GACHA</button>
+            <button onclick="setTab('leaderboard')" id="tab-leaderboard" class="tab-btn px-5 py-2 rounded-full text-xs font-bold text-slate-400 hover:bg-slate-800 transition whitespace-nowrap"><i class="fas fa-trophy mr-2"></i>TOP 10</button>
+        </header>
+
+        <div class="flex-1 relative overflow-y-auto p-4 custom-scroll">
+            
+            <div id="view-mine" class="h-full flex flex-col items-center justify-center gap-8 fade-in">
+                <div class="relative group cursor-pointer" id="clickerBtn">
+                    <div class="absolute -inset-4 bg-yellow-600/20 rounded-full blur-2xl group-hover:bg-yellow-500/40 transition duration-500 animate-pulse"></div>
+                    <div class="w-56 h-56 md:w-72 md:h-72 bg-gradient-to-b from-slate-800 to-black rounded-full border-4 border-yellow-600/30 flex items-center justify-center shadow-2xl relative z-10 active:scale-95 transition-transform duration-100 select-none">
+                         <div class="absolute inset-0 rounded-full border border-white/5"></div>
+                         <i class="fas fa-hand-holding-dollar text-8xl text-yellow-500 drop-shadow-[0_0_20px_rgba(234,179,8,0.5)]"></i>
+                         <div class="absolute bottom-10 bg-black/60 px-4 py-1 rounded-full border border-yellow-500/30 backdrop-blur">
+                            <span class="text-yellow-400 font-mono text-sm">+Rp <span id="clickPowerDisplay">100</span></span>
+                         </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4 w-full max-w-lg">
+                    <button onclick="buyUpgrade('click')" class="glass p-3 rounded-xl flex flex-col items-center hover:bg-white/5 transition relative overflow-hidden group">
+                        <div class="absolute inset-0 bg-blue-500/10 translate-y-full group-hover:translate-y-0 transition duration-300"></div>
+                        <i class="fas fa-dumbbell text-blue-400 text-2xl mb-1"></i>
+                        <span class="font-bold text-white text-sm">Latihan Jari</span>
+                        <span class="text-xs text-slate-400">Rp <span id="costClick">500</span></span>
+                    </button>
+                    <button onclick="buyUpgrade('auto')" class="glass p-3 rounded-xl flex flex-col items-center hover:bg-white/5 transition relative overflow-hidden group">
+                        <div class="absolute inset-0 bg-purple-500/10 translate-y-full group-hover:translate-y-0 transition duration-300"></div>
+                        <i class="fas fa-robot text-purple-400 text-2xl mb-1"></i>
+                        <span class="font-bold text-white text-sm">Auto Clicker</span>
+                        <span class="text-xs text-slate-400">Rp <span id="costAuto">2000</span></span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="view-market" class="hidden h-full flex flex-col gap-4">
+                <div class="glass p-4 rounded-xl border border-white/10">
+                    <div class="flex justify-between items-center mb-4">
+                        <div class="flex items-center gap-2">
+                            <i class="fab fa-bitcoin text-3xl text-orange-500"></i>
+                            <div>
+                                <h3 class="font-bold text-white">Sultan Coin (SLT)</h3>
+                                <p class="text-xs text-slate-400">Market Real-Time Global</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <h2 class="text-2xl font-mono text-white" id="cryptoPrice">Rp 0</h2>
+                            <p class="text-xs" id="cryptoChange">0%</p>
+                        </div>
+                    </div>
+                    <div class="h-48 w-full bg-slate-900/50 rounded-lg p-2">
+                        <canvas id="marketChart"></canvas>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 mt-4">
+                        <button onclick="tradeCrypto('buy')" class="py-3 bg-green-600 hover:bg-green-500 text-white rounded-lg font-bold transition">BELI (Buy)</button>
+                        <button onclick="tradeCrypto('sell')" class="py-3 bg-red-600 hover:bg-red-500 text-white rounded-lg font-bold transition">JUAL (Sell)</button>
+                    </div>
+                    <div class="mt-4 text-center text-xs text-slate-400">
+                        Dimiliki: <span id="cryptoOwned" class="text-white font-bold">0</span> SLT
+                    </div>
+                </div>
+                <div class="text-center text-xs text-slate-500 mt-2">
+                    <i class="fas fa-info-circle mr-1"></i> Harga berubah setiap 5 detik. Beli saat rendah!
+                </div>
+            </div>
+
+            <div id="view-business" class="hidden grid grid-cols-1 md:grid-cols-2 gap-3 pb-20">
+                </div>
+
+            <div id="view-gacha" class="hidden h-full flex flex-col items-center justify-center gap-6">
+                <div class="glass p-6 rounded-2xl max-w-sm w-full text-center border border-purple-500/30 shadow-[0_0_30px_rgba(168,85,247,0.2)]">
+                    <i class="fas fa-box-open text-6xl text-purple-400 mb-4 animate-bounce"></i>
+                    <h2 class="text-2xl font-bold text-white mb-2">Mystery Box</h2>
+                    <p class="text-slate-400 text-sm mb-6">Dapatkan Multiplier Permanen!</p>
+                    
+                    <button onclick="pullGacha()" class="w-full py-3 bg-gradient-to-r from-purple-600 to-pink-600 rounded-xl text-white font-bold shadow-lg hover:brightness-110 transition">
+                        Buka (100 Diamond)
+                    </button>
+                    <p class="mt-4 text-xs text-slate-500">Diamond didapat dari Level Up & Trading.</p>
+                </div>
+                
+                <div class="w-full max-w-sm">
+                    <h3 class="text-white font-bold mb-2 pl-2 border-l-2 border-purple-500">Inventory Buffs</h3>
+                    <div id="inventoryList" class="space-y-2">
+                        <div class="text-center text-slate-600 text-xs py-4">Belum ada item.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-leaderboard" class="hidden space-y-2">
+                <div class="bg-yellow-900/20 border border-yellow-500/30 p-4 rounded-xl mb-4 text-center">
+                    <h2 class="text-yellow-500 font-bold uppercase tracking-widest text-xs">Top 10 Sultan Dunia</h2>
+                </div>
+                <div id="leaderboardContent" class="space-y-2">
+                    <div class="text-center py-10"><i class="fas fa-circle-notch fa-spin text-yellow-500"></i> Loading...</div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <aside id="chatPanel" class="fixed inset-0 md:static md:w-80 glass flex flex-col z-30 transform translate-x-full md:translate-x-0 transition-transform duration-300 order-3 border-l border-white/5 bg-black/95 md:bg-transparent">
+        <div class="p-3 border-b border-white/10 flex justify-between items-center bg-slate-900/50">
+            <h3 class="font-bold text-white text-sm"><i class="fas fa-globe-asia mr-2 text-blue-400"></i>Global Chat</h3>
+            <button class="md:hidden text-slate-400" onclick="toggleChatMobile()"><i class="fas fa-times"></i></button>
+        </div>
+        
+        <div id="chatContainer" class="flex-1 overflow-y-auto p-3 space-y-3 custom-scroll flex flex-col-reverse">
+            </div>
+
+        <div class="p-3 border-t border-white/10 bg-slate-900/50">
+            <form onsubmit="sendMessage(event)" class="flex gap-2">
+                <input id="chatInput" type="text" class="flex-1 bg-black/50 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-blue-500 focus:outline-none" placeholder="Ketik pesan..." autocomplete="off">
+                <button type="submit" class="bg-blue-600 hover:bg-blue-500 text-white p-2 rounded-lg transition"><i class="fas fa-paper-plane text-xs"></i></button>
+            </form>
+        </div>
+    </aside>
+
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 bg-slate-800 text-white px-6 py-3 rounded-full shadow-2xl border border-white/10 flex items-center gap-3 transform -translate-y-20 transition-all duration-300 z-50 pointer-events-none">
+        <i class="fas fa-info-circle text-yellow-500"></i>
+        <span class="text-sm font-medium" id="toastMsg">Notification</span>
+    </div>
+
+    <script>
+        // DATA FIREBASE ANDA TELAH DIMASUKKAN DI SINI
+        window.__firebase_config = JSON.stringify({
+            apiKey: "AIzaSyAOa6qk843KAVtNdl6oTx8azMwcWkpbdN0", 
+            authDomain: "teguh-b028a.firebaseapp.com",
+            projectId: "teguh-b028a", 
+            storageBucket: "teguh-b028a.firebasestorage.app",
+            messagingSenderId: "820181902404",
+            appId: "1:820181902404:web:baaad76f7eed6c2c4f0811" 
+        });
+
+        window.__app_id = "teguh-b028a"; 
+    </script>
+    
+    <script type="module">
+        // Import Firebase SDKs
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            createUserWithEmailAndPassword, 
+            signInWithEmailAndPassword, 
+            onAuthStateChanged, 
+            signOut 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            doc, 
+            setDoc, 
+            getDoc, 
+            collection, 
+            onSnapshot, 
+            addDoc, 
+            query, 
+            orderBy, 
+            limit, 
+            serverTimestamp 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- CONFIG & INIT ---
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        // --- GAME STATE ---
+        // State awal GAME harus lengkap agar data yang dimuat tidak menghilangkan properti yang penting.
+        let user = null;
+        let GAME = {
+            name: "Sultan",
+            balance: 0,
+            income: 0,
+            gems: 0,
+            level: 1,
+            xp: 0,
+            xpMax: 1000,
+            clickLvl: 1,
+            autoLvl: 0,
+            cryptoOwned: 0,
+            inventory: [], 
+            businesses: [
+                {id: 0, name: "Warung Kopi", cost: 500, income: 2, count: 0, icon: "fa-mug-hot"},
+                {id: 1, name: "Toko Pulsa", cost: 1500, income: 8, count: 0, icon: "fa-mobile-alt"},
+                {id: 2, name: "Barbershop", cost: 5000, income: 25, count: 0, icon: "fa-cut"},
+                {id: 3, name: "Showroom Mobil", cost: 20000, income: 120, count: 0, icon: "fa-car"},
+                {id: 4, name: "Hotel Bintang 5", cost: 150000, income: 800, count: 0, icon: "fa-hotel"},
+                {id: 5, name: "Maskapai Sultan", cost: 1000000, income: 5000, count: 0, icon: "fa-plane"},
+                {id: 6, name: "Stasiun Luar Angkasa", cost: 50000000, income: 45000, count: 0, icon: "fa-satellite"}
+            ],
+            prestigeMult: 1 
+        };
+
+        // Market State
+        let market = {
+            price: 10000,
+            history: Array(20).fill(10000)
+        };
+        let chartInstance = null;
+        let isGameInitialized = false; 
+
+        // --- AUTH & STARTUP ---
+
+        /** Menampilkan atau menyembunyikan tab Login/Signup */
+        window.setAuthTab = (tab) => {
+            const loginView = document.getElementById('authViewLogin');
+            const signupView = document.getElementById('authViewSignup');
+            const loginTab = document.getElementById('authTabLogin');
+            const signupTab = document.getElementById('authTabSignup');
+
+            document.getElementById('loadingOverlay').classList.add('hidden'); // Sembunyikan loading saat modal auth muncul
+
+            if(tab === 'login') {
+                loginView.classList.remove('hidden');
+                signupView.classList.add('hidden');
+                loginTab.classList.add('active-tab');
+                signupTab.classList.remove('active-tab');
+            } else {
+                loginView.classList.add('hidden');
+                signupView.classList.remove('hidden');
+                loginTab.classList.remove('active-tab');
+                signupTab.classList.add('active-tab');
+            }
+        }
+        setAuthTab('login'); // Set default tab
+
+        /** Handler Login */
+        window.handleLogin = async () => {
+            const email = document.getElementById('loginEmail').value.trim();
+            const password = document.getElementById('loginPassword').value.trim();
+
+            if(!email || !password) return showToast("Email & Password harus diisi!");
+            
+            try {
+                showToast("Mencoba Login...");
+                // onAuthStateChanged akan menangani sisanya
+                const credential = await signInWithEmailAndPassword(auth, email, password);
+            } catch (error) {
+                console.error("Login Gagal:", error);
+                showToast(`Login Gagal: ${error.message.includes('auth/invalid-credential') ? 'Email/Password salah' : 'Terjadi kesalahan. Cek koneksi Anda.'}`);
+            }
+        };
+
+        /** Handler Signup */
+        window.handleSignup = async () => {
+            const username = document.getElementById('signupUsername').value.trim();
+            const email = document.getElementById('signupEmail').value.trim();
+            const password = document.getElementById('signupPassword').value.trim();
+
+            if(!username || !email || !password || password.length < 6) {
+                return showToast("Semua field harus diisi. Password min. 6 karakter!");
+            }
+
+            try {
+                showToast("Mencoba Registrasi...");
+                const credential = await createUserWithEmailAndPassword(auth, email, password);
+                
+                // Simpan username di localStorage agar bisa diakses loadGame pertama
+                localStorage.setItem('sultan_tycoon_name', username);
+                
+                // onAuthStateChanged akan menangani sisanya
+            } catch (error) {
+                console.error("Signup Gagal:", error);
+                showToast(`Registrasi Gagal: ${error.message.includes('auth/email-already-in-use') ? 'Email sudah terdaftar.' : 'Terjadi kesalahan.'}`);
+            }
+        };
+
+        /** Logout */
+        window.logout = async () => {
+            if (confirm("Yakin ingin logout? Pastikan data sudah disimpan!")) {
+                await saveGameManual(true);
+                await signOut(auth);
+                // AuthStateChanged akan menangani reset state
+            }
+        };
+
+        // --- ALUR INISIALISASI GAME DENGAN onAuthStateChanged (FIXED) ---
+        onAuthStateChanged(auth, async (u) => {
+            const loadingOverlay = document.getElementById('loadingOverlay');
+
+            if(u) {
+                // User terdeteksi, sembunyikan modal auth, tampilkan loading overlay
+                user = u;
+                document.getElementById('authModal').classList.add('hidden');
+                loadingOverlay.classList.remove('hidden');
+                document.getElementById('logoutBtn').classList.remove('hidden'); 
+                
+                // 1. Muat data game dari Firebase
+                await loadGame();
+                
+                // 2. Set username jika baru
+                const savedName = localStorage.getItem('sultan_tycoon_name');
+                if (savedName && GAME.name === "Sultan") {
+                    GAME.name = savedName;
+                    localStorage.removeItem('sultan_tycoon_name');
+                } else if (GAME.name === "Sultan") {
+                    GAME.name = "Sultan " + user.uid.substring(0, 4);
+                }
+                
+                // 3. Pastikan semua UI terupdate dengan data yang sudah dimuat
+                updateUI();
+                renderBusinesses();
+                renderInventory();
+
+                // 4. Jika belum diinisialisasi, mulai semua loop dan listener
+                if (!isGameInitialized) {
+                    // PENTING: Panggil fungsi save pertama kali untuk memastikan data Leaderboard terkirim
+                    await saveGameManual(true);
+                    
+                    initChat();
+                    initLeaderboard();
+                    initMarketLoop();
+                    saveLoop();
+                    gameLoop();
+                    
+                    showToast(`Login berhasil! Selamat datang, Sultan ${GAME.name}!`);
+                    isGameInitialized = true;
+                }
+                
+                // Sembunyikan loading setelah semua selesai
+                loadingOverlay.classList.add('hidden');
+                
+            } else {
+                // Tidak ada user (belum login atau logout)
+                user = null;
+                isGameInitialized = false;
+                
+                // Stop semua loop yang berjalan jika ada
+                if (window.gameLoopInterval) clearInterval(window.gameLoopInterval);
+                if (window.marketInterval) clearInterval(window.marketInterval);
+                if (window.saveInterval) clearInterval(window.saveInterval);
+                if (window.chatUnsubscribe) window.chatUnsubscribe();
+                if (window.leaderboardUnsubscribe) window.leaderboardUnsubscribe();
+                
+                // Reset state lokal game ke default
+                GAME = { 
+                    ...GAME, 
+                    balance: 0, income: 0, gems: 0, level: 1, xp: 0, clickLvl: 1, autoLvl: 0,
+                    cryptoOwned: 0, inventory: [], prestigeMult: 1
+                };
+                GAME.businesses.forEach(b => {
+                    b.count = 0;
+                    b.cost = [500, 1500, 5000, 20000, 150000, 1000000, 50000000][b.id]; 
+                });
+                
+                updateUI(); 
+                renderBusinesses();
+                
+                document.getElementById('logoutBtn').classList.add('hidden');
+                loadingOverlay.classList.add('hidden'); // Pastikan loading hilang
+                document.getElementById('authModal').classList.remove('hidden');
+            }
+        });
+        
+        // --- CORE GAME LOOP ---
+        function gameLoop() {
+            // Gunakan intervalID agar tidak ada duplikasi loop saat refresh
+            if (window.gameLoopInterval) clearInterval(window.gameLoopInterval);
+            
+            window.gameLoopInterval = setInterval(() => {
+                if(user && GAME.income > 0) { // Pastikan user login
+                    const totalInc = calculateIncome();
+                    GAME.balance += totalInc;
+                    GAME.xp += totalInc * 0.01;
+                    checkLevel();
+                    updateUI();
+                }
+            }, 1000);
+        }
+        
+        // ... (Fungsi-fungsi perhitungan income, click power, dan level tetap sama) ...
+        function calculateIncome() {
+            let base = GAME.income;
+            GAME.inventory.forEach(item => base *= item.mult);
+            base *= GAME.prestigeMult;
+            return base;
+        }
+
+        function calculateClickPower() {
+            let base = 50 + (GAME.clickLvl * 25);
+            GAME.inventory.forEach(item => base *= item.mult);
+            base *= GAME.prestigeMult;
+            return base;
+        }
+
+        function checkLevel() {
+            if(GAME.xp >= GAME.xpMax) {
+                GAME.level++;
+                GAME.xp = 0;
+                GAME.xpMax = Math.floor(GAME.xpMax * 1.5);
+                GAME.gems += 5;
+                showToast(`Level Up! ${GAME.level} (+5 Gems)`);
+            }
+        }
+
+        // --- INTERACTION ---
+        const clickerBtn = document.getElementById('clickerBtn');
+        clickerBtn.addEventListener('mousedown', (e) => handleTap(e));
+        clickerBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handleTap(e.touches[0]);
+        });
+
+        function handleTap(e) {
+            if (!user) return showToast("Mohon Login/Sign Up terlebih dahulu!");
+            const power = calculateClickPower();
+            GAME.balance += power;
+            GAME.xp += power * 0.05;
+            checkLevel();
+            updateUI();
+            
+            const float = document.createElement('div');
+            float.className = 'float-anim text-green-400';
+            float.innerText = `+${formatNum(power)}`;
+            
+            const rect = clickerBtn.getBoundingClientRect();
+            float.style.left = `${e.clientX || (rect.left + rect.width / 2)}px`;
+            float.style.top = `${e.clientY || (rect.top + rect.height / 2)}px`;
+
+            document.body.appendChild(float);
+            setTimeout(() => float.remove(), 1000);
+
+            const inner = clickerBtn.querySelector('div.relative');
+            inner.style.transform = 'scale(0.95)';
+            setTimeout(() => inner.style.transform = 'scale(1)', 50);
+        }
+
+        window.buyUpgrade = (type) => {
+            if (!user) return showToast("Mohon Login/Sign Up terlebih dahulu!");
+            if(type === 'click') {
+                const cost = Math.floor(500 * Math.pow(1.5, GAME.clickLvl - 1));
+                if(GAME.balance >= cost) {
+                    GAME.balance -= cost;
+                    GAME.clickLvl++;
+                    updateUI();
+                    showToast("Latihan Jari Berhasil!");
+                } else { showToast("Uang Kurang!"); }
+            } else if (type === 'auto') {
+                const cost = Math.floor(2000 * Math.pow(1.5, GAME.autoLvl));
+                if(GAME.balance >= cost) {
+                    GAME.balance -= cost;
+                    GAME.autoLvl++;
+                    GAME.income += 50; 
+                    updateUI();
+                    showToast("Auto Clicker Aktif!");
+                } else { showToast("Uang Kurang!"); }
+            }
+        };
+
+        window.buyBusiness = (id) => {
+            if (!user) return showToast("Mohon Login/Sign Up terlebih dahulu!");
+            const b = GAME.businesses[id];
+            if(GAME.balance >= b.cost) {
+                GAME.balance -= b.cost;
+                b.count++;
+                GAME.income += b.income;
+                b.cost = Math.floor(b.cost * 1.25);
+                updateUI();
+                renderBusinesses();
+                showToast(`Beli ${b.name} Sukses!`);
+            } else { showToast("Uang Kurang!"); }
+            // Simpan otomatis setelah beli bisnis
+            saveGameManual(true); 
+        };
+        
+        // --- MARKET LOGIC ---
+        function initMarketLoop() {
+            // Hapus chart lama jika ada sebelum membuat yang baru
+            if (chartInstance) chartInstance.destroy();
+            
+            const ctx = document.getElementById('marketChart').getContext('2d');
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array(20).fill(''),
+                    datasets: [{
+                        label: 'SultanCoin',
+                        data: market.history,
+                        borderColor: '#f59e0b',
+                        borderWidth: 2,
+                        tension: 0.4,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { x: { display: false }, y: { display: false } },
+                    animation: false
+                }
+            });
+
+            if (window.marketInterval) clearInterval(window.marketInterval);
+            window.marketInterval = setInterval(() => {
+                const change = (Math.random() - 0.5) * (market.price * 0.1); 
+                market.price = Math.max(100, market.price + change);
+                
+                market.history.push(market.price);
+                market.history.shift();
+
+                document.getElementById('cryptoPrice').innerText = `Rp ${formatNum(market.price)}`;
+                const percent = (change / market.price) * 100;
+                const changeEl = document.getElementById('cryptoChange');
+                changeEl.innerText = `${percent >= 0 ? '+' : ''}${percent.toFixed(2)}%`;
+                changeEl.className = percent >= 0 ? 'text-green-500 text-xs' : 'text-red-500 text-xs';
+
+                chartInstance.update();
+            }, 3000);
+        }
+
+        window.tradeCrypto = (action) => {
+            if (!user) return showToast("Mohon Login/Sign Up terlebih dahulu!");
+            const price = Math.floor(market.price);
+            if(action === 'buy') {
+                if(GAME.balance >= price) {
+                    GAME.balance -= price;
+                    GAME.cryptoOwned++;
+                    GAME.xp += price * 0.001;
+                    showToast("Beli Kripto Sukses");
+                } else { showToast("Uang Kurang!"); }
+            } else {
+                if(GAME.cryptoOwned > 0) {
+                    GAME.balance += price;
+                    GAME.cryptoOwned--;
+                    GAME.gems += 1;
+                    GAME.xp += price * 0.001;
+                    showToast("Jual Kripto Sukses (+1 Gem)");
+                } else { showToast("Gak punya aset bos!"); }
+            }
+            checkLevel();
+            updateUI();
+            saveGameManual(true); // Simpan otomatis setelah trading
+        };
+
+        // --- GACHA SYSTEM ---
+        window.pullGacha = () => {
+             if (!user) return showToast("Mohon Login/Sign Up terlebih dahulu!");
+            if(GAME.gems >= 100) {
+                GAME.gems -= 100;
+                const chance = Math.random();
+                let item = null;
+                
+                if(chance > 0.95) item = {name: "Jet Pribadi Sultan (x2.0)", mult: 2.0, color: "text-red-500"};
+                else if(chance > 0.8) item = {name: "Jam Rolex Emas (x1.5)", mult: 1.5, color: "text-yellow-500"};
+                else if(chance > 0.5) item = {name: "Cincin Akik (x1.2)", mult: 1.2, color: "text-blue-400"};
+                else item = {name: "Kupon Diskon (x1.05)", mult: 1.05, color: "text-slate-400"};
+
+                const existingItem = GAME.inventory.find(i => i.name === item.name);
+                if (existingItem) {
+                    // Tingkatkan multiplier
+                    existingItem.mult = parseFloat((existingItem.mult + (item.mult - 1)).toFixed(2));
+                    showToast(`Dapat: ${item.name}! Multiplier ditingkatkan!`);
+                } else {
+                    GAME.inventory.push(item);
+                    showToast(`Dapat Item Baru: ${item.name}!`);
+                }
+
+                renderInventory();
+                updateUI();
+                saveGameManual(true); // Simpan otomatis setelah Gacha
+            } else {
+                showToast("Diamond Kurang! (Butuh 100)");
+            }
+        };
+
+
+        // ------------------------------------
+        // --- FIREBASE SYNC & STORAGE (FIXED) ---
+        // ------------------------------------
+
+        function initChat() {
+            if (!user) return; 
+            if (window.chatUnsubscribe) window.chatUnsubscribe(); // Stop listener lama
+
+            const q = query(collection(db, 'artifacts', appId, 'public', 'data', 'chat'), orderBy('ts', 'desc'), limit(20));
+            
+            window.chatUnsubscribe = onSnapshot(q, (snap) => {
+                const container = document.getElementById('chatContainer');
+                const isScrolledToBottom = container.scrollHeight - container.clientHeight <= container.scrollTop + 1;
+
+                container.innerHTML = "";
+                const msgs = [];
+                snap.forEach(d => msgs.push(d.data()));
+                msgs.reverse().forEach(msg => {
+                    const isMine = msg.uid === user.uid;
+                    const div = document.createElement('div');
+                    div.className = "chat-bubble bg-white/5 p-2 rounded-lg border border-white/5 mb-2";
+                    div.innerHTML = `<span class="font-bold ${isMine ? 'text-yellow-500' : 'text-blue-400'} text-xs">${msg.name}:</span> <span class="text-slate-200 text-sm">${msg.text}</span>`;
+                    container.appendChild(div);
+                });
+                
+                if (isScrolledToBottom) {
+                    container.scrollTop = container.scrollHeight;
+                }
+
+                const panel = document.getElementById('chatPanel');
+                if(panel.classList.contains('translate-x-full')) {
+                    document.getElementById('chatNotif').classList.remove('hidden');
+                }
+            }, (error) => {
+                console.error("Chat Listener Error: ", error.message);
+                document.getElementById('chatContainer').innerHTML = `<div class='text-center text-red-500 text-xs py-2'>⚠️ **ERROR CHAT**: Gagal memuat. Cek **Firebase Rules** Anda!<br>(${error.message.substring(0, 50)}...)</div>`;
+            });
+        }
+
+        window.sendMessage = async (e) => {
+            e.preventDefault();
+            if (!user) return showToast("Anda harus login dulu untuk chat!");
+            
+            const inp = document.getElementById('chatInput');
+            const txt = inp.value.trim();
+            if(!txt) return;
+            
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'chat'), {
+                    name: GAME.name,
+                    uid: user.uid,
+                    text: txt,
+                    ts: serverTimestamp() 
+                });
+                inp.value = "";
+            } catch (error) {
+                console.error("Error sending message: ", error);
+                showToast("Gagal mengirim pesan. Cek Firebase Rules dan koneksi!");
+            }
+        };
+
+        function initLeaderboard() {
+            if (!user) return; 
+            if (window.leaderboardUnsubscribe) window.leaderboardUnsubscribe(); // Stop listener lama
+
+            const q = query(collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard'), orderBy('balance', 'desc'), limit(10));
+            
+            window.leaderboardUnsubscribe = onSnapshot(q, (snap) => {
+                const div = document.getElementById('leaderboardContent');
+                div.innerHTML = "";
+                let i = 1;
+                if (snap.empty) {
+                     div.innerHTML = `<div class="text-center py-10 text-slate-500">Belum ada data di Leaderboard. Mainkan game untuk masuk!</div>`;
+                     return;
+                }
+                snap.forEach(d => {
+                    const data = d.data();
+                    const isCurrentUser = data.uid === user.uid;
+
+                    const el = document.createElement('div');
+                    el.className = `flex justify-between items-center p-3 rounded-lg border ${isCurrentUser ? 'bg-yellow-900/40 border-yellow-500/50 shadow-lg' : 'bg-slate-800/50 border-white/5'}`;
+                    el.innerHTML = `
+                        <div class="flex items-center gap-3">
+                            <span class="font-bold ${isCurrentUser ? 'text-yellow-400' : 'text-slate-500'} w-6">#${i++}</span>
+                            <span class="font-bold ${isCurrentUser ? 'gold-text' : 'text-white'}">${data.name} ${isCurrentUser ? '(Anda)' : ''}</span>
+                        </div>
+                        <span class="font-mono text-yellow-500 text-sm">${formatNum(data.balance)}</span>
+                    `;
+                    div.appendChild(el);
+                });
+            }, (error) => {
+                console.error("Leaderboard Listener Error: ", error.message);
+                document.getElementById('leaderboardContent').innerHTML = `<div class='text-center py-10 text-red-500'>⚠️ **ERROR LEADERBOARD**: Gagal memuat. Cek **Firebase Rules** Anda!<br>(${error.message.substring(0, 50)}...)</div>`;
+            });
+        }
+
+        function saveLoop() {
+            if (window.saveInterval) clearInterval(window.saveInterval);
+            window.saveInterval = setInterval(() => saveGameManual(true), 30000);
+        }
+
+        window.saveGameManual = async (silent = false) => {
+            if(!user || !GAME) return;
+            try {
+                // Simpan data game ke koleksi pribadi (users)
+                await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'save'), {
+                    game: JSON.stringify(GAME)
+                });
+                // Simpan data untuk Leaderboard (koleksi publik)
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'leaderboard', user.uid), {
+                    name: GAME.name,
+                    balance: GAME.balance,
+                    uid: user.uid,
+                    ts: Date.now()
+                });
+                if(!silent) showToast("Data Disimpan ke Cloud!");
+            } catch (error) {
+                console.error("Error saving data: ", error);
+                if(!silent) showToast("Gagal menyimpan data. Cek Firebase Rules!");
+            }
+        };
+
+        window.loadGame = async () => {
+             const snap = await getDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'save'));
+            if(snap.exists()) {
+                const loadedData = JSON.parse(snap.data().game);
+                const defaultBusinesses = GAME.businesses;
+                const loadedBusinesses = loadedData.businesses || [];
+
+                // Timpa seluruh state GAME dengan data yang dimuat
+                // Gunakan Object.assign untuk memastikan properti lama yang mungkin tidak ada di loadedData tetap dipertahankan
+                Object.assign(GAME, loadedData); 
+                
+                // Pastikan struktur Businesses konsisten dan tidak kehilangan metadata (icon, base income)
+                GAME.businesses = defaultBusinesses.map(def => {
+                    const loadedB = loadedBusinesses.find(lb => lb.id === def.id);
+                    // Gabungkan data default (icon, name) dengan data yang dimuat (cost, count)
+                    return loadedB ? {...def, cost: loadedB.cost, count: loadedB.count} : def;
+                });
+
+                // Perbaiki potensi bug NaN pada balance
+                if (typeof GAME.balance !== 'number' || isNaN(GAME.balance)) {
+                    GAME.balance = 0;
+                }
+            } 
+        };
+
+        window.prestigeReset = async () => {
+            if (!user) return showToast("Mohon Login/Sign Up terlebih dahulu!");
+            if(confirm("Yakin mau Rebirth? Uang & Bisnis hilang, tapi dapat Multiplier Permanen!")) {
+                const bonus = Math.max(0, Math.floor(GAME.balance / 1000000));
+                
+                // Reset state game (pastikan semua direset ke nilai awal)
+                GAME.balance = 0;
+                GAME.income = 0;
+                GAME.gems = 0;
+                GAME.level = 1;
+                GAME.xp = 0;
+                GAME.xpMax = 1000;
+                GAME.clickLvl = 1;
+                GAME.autoLvl = 0;
+                GAME.cryptoOwned = 0;
+                GAME.inventory = []; 
+
+                // Reset biaya bisnis
+                GAME.businesses.forEach(b => {
+                    b.count = 0;
+                    b.cost = [500, 1500, 5000, 20000, 150000, 1000000, 50000000][b.id]; 
+                });
+
+                const newMult = GAME.prestigeMult + bonus * 0.1;
+                GAME.prestigeMult = parseFloat(newMult.toFixed(2));
+
+                await saveGameManual();
+                updateUI();
+                renderBusinesses();
+                showToast(`Rebirth Sukses! Multiplier sekarang x${GAME.prestigeMult.toFixed(2)}`);
+            }
+        };
+
+        // --- UI UTILS (Tidak berubah) ---
+        window.setTab = (id) => {
+            ['mine','market','business','gacha','leaderboard'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                document.getElementById(`tab-${t}`).classList.remove('active');
+            });
+            document.getElementById(`view-${id}`).classList.remove('hidden');
+            document.getElementById(`tab-${id}`).classList.add('active');
+        };
+
+        window.toggleChatMobile = () => {
+            const p = document.getElementById('chatPanel');
+            p.classList.toggle('translate-x-full');
+            document.getElementById('chatNotif').classList.add('hidden');
+        };
+
+        function renderBusinesses() {
+            const container = document.getElementById('view-business');
+            container.innerHTML = GAME.businesses.map(b => `
+                <div class="item-card glass p-3 rounded-xl flex items-center justify-between border border-slate-700">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-slate-800 flex items-center justify-center text-yellow-500 text-lg">
+                            <i class="fas ${b.icon}"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-white text-sm">${b.name}</h4>
+                            <p class="text-[10px] text-green-400">+${formatNum(b.income)}/dtk</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-xs text-slate-400 mb-1">Jml: <span class="text-white font-bold">${b.count}</span></p>
+                        <button onclick="buyBusiness(${b.id})" class="px-3 py-1 bg-blue-600 hover:bg-blue-500 rounded text-[10px] font-bold text-white transition">
+                            Rp ${formatNum(b.cost)}
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderInventory() {
+            const list = document.getElementById('inventoryList');
+            if(GAME.inventory.length === 0) {
+                 list.innerHTML = `<div class="text-center text-slate-600 text-xs py-4">Belum ada item. Tarik Gacha!</div>`;
+                 return;
+            }
+            list.innerHTML = GAME.inventory.map(i => `
+                <div class="flex justify-between p-2 bg-slate-800 rounded border border-slate-700">
+                    <span class="${i.color} font-bold text-xs">${i.name}</span>
+                    <span class="text-green-400 text-xs">Multiplier x${i.mult.toFixed(2)}</span>
+                </div>
+            `).join('');
+        }
+
+        function updateUI() {
+            document.getElementById('balanceDisplay').innerText = formatNum(Math.floor(GAME.balance));
+            document.getElementById('incomeDisplay').innerText = formatNum(Math.floor(calculateIncome()));
+            document.getElementById('clickPowerDisplay').innerText = formatNum(Math.floor(calculateClickPower()));
+            document.getElementById('levelDisplay').innerText = GAME.level;
+            document.getElementById('xpBar').style.width = `${(GAME.xp/GAME.xpMax)*100}%`;
+            document.getElementById('displayName').innerText = `${GAME.name} (x${GAME.prestigeMult.toFixed(2)})`;
+            document.getElementById('gemDisplay').innerText = GAME.gems;
+            document.getElementById('costClick').innerText = formatNum(Math.floor(500 * Math.pow(1.5, GAME.clickLvl - 1)));
+            document.getElementById('costAuto').innerText = formatNum(Math.floor(2000 * Math.pow(1.5, GAME.autoLvl)));
+            document.getElementById('cryptoOwned').innerText = GAME.cryptoOwned;
+        }
+
+        function formatNum(num) {
+            // Memastikan num adalah angka dan tidak NaN
+            if (typeof num !== 'number' || isNaN(num)) return '0';
+
+            if(num >= 1000000000000) return (num/1000000000000).toFixed(2).replace(/\.00$/, '') + ' T';
+            if(num >= 1000000000) return (num/1000000000).toFixed(2).replace(/\.00$/, '') + ' M';
+            if(num >= 1000000) return (num/1000000).toFixed(2).replace(/\.00$/, '') + ' jt';
+            if(num >= 1000) return (num/1000).toFixed(1).replace(/\.0$/, '') + ' rb';
+            return Math.floor(num).toLocaleString('id-ID');
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toastMsg').innerText = msg;
+            t.classList.remove('-translate-y-20');
+            // Hapus interval sebelumnya jika ada agar tidak tumpang tindih
+            if (window.toastTimeout) clearTimeout(window.toastTimeout);
+            window.toastTimeout = setTimeout(() => t.classList.add('-translate-y-20'), 3000);
+        }
+
+        // Init
+        renderBusinesses();
+        // Langsung tampilkan loading saat pertama kali halaman dimuat
+        document.addEventListener('DOMContentLoaded', () => {
+             document.getElementById('loadingOverlay').classList.remove('hidden');
+        });
+    </script>
+</body>
+</html>
